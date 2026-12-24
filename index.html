@@ -142,9 +142,21 @@ select{font-size:14px;padding:10px 5px}
 </g></svg>
 <h3></h3><p></p></div>
 </section>
-<aside><h2>Прогресс дня</h2><div class="chart" aria-live="polite"></div><div id="stats"></div></aside>
+<aside><h2>Прогресс дня</h2><div class="chart" aria-live="polite"></div><div id="stats"></div><button id="edithOpen" class="outline" style="width:100%;grid-column:1/-1;margin-top:10px">Telegram · Edith</button></aside>
 </div>
 </main>
+<dialog id="edithDialog" style="max-height:90dvh;overflow:auto">
+<form id="edithForm">
+<div class="row"><h2>Telegram · Edith</h2><button type="button" aria-label="Закрыть" id="closeEdith">✕</button></div>
+<p id="accessState" role="status"></p>
+<p style="line-height:1.45">Edith сможет показывать дела за день, добавлять задачи, менять приоритет и отмечать выполнение.</p>
+<label for="tgNumber">Твой числовой ID в Telegram</label>
+<input required inputmode="numeric" pattern="[1-9][0-9]{0,15}" id="tgNumber" placeholder="ID пользователя, не бота" autocomplete="off">
+<button class="primary" id="issueKey" disabled>Создать ключ</button>
+<div id="keyArea" hidden><p>Ключ показывается один раз. Сохрани его в настройках секретов агента под именем EDITH_KEY. Не отправляй в чат.</p><input id="issuedKey" type="password" readonly aria-label="Ключ Edith" autocomplete="off" style="width:100%"><button type="button" class="outline" id="copyKey">Скопировать ключ</button></div>
+<button type="button" id="revokeKey" style="color:#b43932;display:none">Отозвать доступ</button>
+<small>Для подключения также нужен служебный доступ к приватному сайту в настройках сервера агента.</small>
+</form></dialog>
 <dialog id="editor"><form id="edit"><div class="row"><h2>Изменить задачу</h2><button type="button" aria-label="Закрыть" onclick="this.closest('dialog').close()">✕</button></div>
 <input required maxlength="300" aria-label="Название" id="rename"><select id="rank" aria-label="Приоритет"></select><input required type="date" id="move" min="0001-01-01" max="9999-12-31" aria-label="Дата задачи">
 <button class="primary">Сохранить</button><button type="button" id="remove">Удалить задачу</button></form></dialog>
@@ -152,6 +164,42 @@ select{font-size:14px;padding:10px 5px}
 <script>
 'use strict'
 const $ = selector => document.querySelector(selector)
+const edithDialog=$('#edithDialog')
+const accessState=$('#accessState')
+const issue=$('#issueKey')
+const revoke=$('#revokeKey')
+let activeKey=false
+async function access(action){
+ issue.disabled=revoke.disabled=true
+ accessState.textContent='Проверяю доступ…'
+ const telegram_id=$('#tgNumber').value
+ try{
+  const r=await fetch('/edith/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Planner':'1'},body:JSON.stringify({action,telegram_id}),signal:AbortSignal.timeout(12000)})
+  if(!r.ok)throw Error()
+  const result=await r.json()
+  activeKey=!!(result.telegram_id||result.key)
+  if(result.telegram_id)$('#tgNumber').value=result.telegram_id
+  accessState.textContent=activeKey?'Ключ выдан для ID '+(result.telegram_id||telegram_id):'Доступ выключен'
+  $('#keyArea').hidden=!result.key
+  $('#issuedKey').value=edithDialog.open?result.key||'':''
+  $('#copyKey').textContent='Скопировать ключ'
+  issue.textContent=activeKey?'Заменить ключ':'Создать ключ'
+  revoke.style.display=activeKey?'flex':'none'
+  issue.disabled=revoke.disabled=false
+ }catch{accessState.textContent='Не удалось проверить доступ. Закрой окно и открой снова.'}
+}
+$('#edithOpen').onclick=()=>{edithDialog.showModal();access('status')}
+$('#closeEdith').onclick=()=>edithDialog.close()
+edithDialog.onclose=()=>{$('#issuedKey').type='password';$('#issuedKey').value='';$('#keyArea').hidden=true}
+$('#edithForm').onsubmit=e=>{
+ e.preventDefault()
+ if(!activeKey||confirm('Старый ключ перестанет работать. Заменить?'))access('connect')
+}
+revoke.onclick=()=>{if(confirm('Отключить доступ Edith к задачам?'))access('revoke')}
+$('#copyKey').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('#issuedKey').value);$('#copyKey').textContent='Ключ скопирован'}
+ catch{$('#issuedKey').type='text';$('#issuedKey').select()}
+}
 const labels = ['Срочно','Второстепенно','Можно сделать потом']
 const colors = ['#f07560','#eeb349','#49a687']
 const dateKey = date => [String(date.getFullYear()).padStart(4,'0'), ...[date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0'))].join('-')

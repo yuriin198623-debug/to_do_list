@@ -1,0 +1,9 @@
+dist/
+drizzle/
+.openai/
+.env
+.env.*
+*.sqlite*
+*.db
+node_modules/
+.DS_Store

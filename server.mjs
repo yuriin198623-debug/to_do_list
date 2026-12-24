@@ -3,6 +3,8 @@ export default {
  async fetch(req,{DB}){
   const url=new URL(req.url)
   const owner=req.headers.get('oai-authenticated-user-id')
+  if(url.pathname==='/mcp')return mcp(req,DB,owner)
+  if(url.pathname==='/edith'||url.pathname==='/edith/settings')return edith(req,DB,owner,url.pathname==='/edith/settings')
   if(!owner) return json('Требуется вход',401)
   if(url.pathname==='/') return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store'}})
   if(url.pathname!=='/tasks') return json(null,404)
