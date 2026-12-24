@@ -110,6 +110,7 @@ select{font-size:14px;padding:10px 5px}
 @media(max-width:450px){
 #priority,#add .primary{flex:1 0 100%}
 }
+@media(max-width:720px){input,select{font-size:16px}section h2{font-size:18px}}
 </style>
 <header><div class="brand"><div class="logo"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"><path d="M24 13a10 10 0 1 1-7-9"/><path stroke="#cbef9a" d="m10 13 4 4L25 5"/></svg></div>Мой день</div><button class="outline" id="today">Сегодня</button></header>
 <main>
@@ -118,7 +119,7 @@ select{font-size:14px;padding:10px 5px}
 <nav class="days" aria-label="Неделя"></nav>
 <div class="layout">
 <section>
-<h2>Задачи на день</h2>
+<div class="row"><h2>Задачи на день</h2><button id="sync" style="font-size:13px;color:#22684f" aria-live="polite">Подключаюсь…</button></div>
 <form id="add">
 <input id="title" aria-label="Новая задача" maxlength="300" required placeholder="Что нужно сделать?" autocomplete="off">
 <select aria-label="Приоритет" id="priority"></select>
@@ -153,7 +154,6 @@ select{font-size:14px;padding:10px 5px}
 const $ = selector => document.querySelector(selector)
 const labels = ['Срочно','Второстепенно','Можно сделать потом']
 const colors = ['#f07560','#eeb349','#49a687']
-const key = 'my-day.tasks.v1'
 const dateKey = date => [String(date.getFullYear()).padStart(4,'0'), ...[date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0'))].join('-')
 const today = () => dateKey(new Date())
 const dateOf = day => new Date(day+'T12:00:00')
@@ -163,20 +163,60 @@ function shift(day,n){
   return dateKey(d)
 }
 let day = today(), filter = 0, tasks = [], editing, lastDay = day
-function read(){
-  try {
-    const data = JSON.parse(localStorage.getItem(key) || '[]')
-    if(!Array.isArray(data)) throw Error()
-    tasks = data
-  } catch { $('#warning').hidden = false }
+let owner, pending=[], busy=false, base=[]
+const statusText = text=>$('#sync').textContent=text
+function persist(){
+ try{localStorage.setItem('queue.'+owner,JSON.stringify(pending))}catch{$('#warning').hidden=false}
 }
-function save(){
-  if($('#warning').hidden){
-    try {localStorage.setItem(key,JSON.stringify(tasks))}
-    catch {$('#warning').hidden = false}
+function reconcile(){
+ const map=new Map(base.map(t=>[t.id,{...t}]))
+ for(const {type,id,done,title,day,priority} of pending){
+   if(type==='delete') map.delete(id)
+   if(type==='add'&&!map.has(id))map.set(id,{id,title,day,priority,done:false})
+   if(type==='edit'&&map.has(id))Object.assign(map.get(id),{title,day,priority})
+   if(type==='check'&&map.has(id))map.get(id).done=done
+ }
+ const next=[...map.values()]
+ if(JSON.stringify(next)!==JSON.stringify(tasks)){tasks=next;render()}
+}
+function save(op){
+ pending.push({...op,owner})
+ persist()
+ reconcile()
+ sync()
+}
+async function sync(){
+ if(busy)return
+ busy=true
+ if(pending.length)statusText('Сохраняю…')
+ try{
+  while(pending.length){
+   const r=await fetch('/tasks',{method:'POST',headers:{'Content-Type':'application/json','X-Planner':'1'},body:JSON.stringify(pending[0]),signal:AbortSignal.timeout(12000)})
+   if(!r.ok||await r.json()!==true)throw Error()
+   pending.shift()
+   persist()
   }
-  render()
+  const r=await fetch('/tasks',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  if(!data.owner||!Array.isArray(data.tasks)||owner&&owner!==data.owner)throw Error()
+  if(!owner){
+   owner=data.owner
+   try{pending=JSON.parse(localStorage.getItem('queue.'+owner)||'[]')}catch{}
+   $('#add').inert=false
+  }
+  base=data.tasks
+  reconcile()
+  statusText('Синхронизировано')
+  if(pending.length)setTimeout(sync,0)
+ }catch{statusText(pending.length?'Не сохранено · Повторить':'Нет связи · Повторить')}
+ finally{busy=false}
 }
+$('#sync').onclick=sync
+$('#add').inert=true
+setInterval(()=>{if(!document.hidden)sync()},15000)
+window.addEventListener('online',sync)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 const icon = path => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
 $('#prev').innerHTML = icon('m15 6-6 6 6 6')
 $('#next').innerHTML = icon('m9 6 6 6-6 6')
@@ -207,10 +247,10 @@ $('#add').onsubmit = e=>{
   e.preventDefault()
   const title = $('#title').value.trim()
   if(!title) return $('#title').focus()
-  tasks.push({day,title,priority:+$('#priority').value,done:false})
+  const op={type:"add",id:crypto.randomUUID(),day,title,priority:+$("#priority").value}
   $('#title').value = ''
   filter = 0
-  save()
+  save(op)
   $('#title').focus()
 }
 function edit(task){
@@ -225,15 +265,15 @@ $('#edit').onsubmit = e=>{
   const title = $('#rename').value.trim()
   if(!title) return $('#rename').focus()
   day = $('#move').value
-  Object.assign(editing,{title,priority:+$('#rank').value,day})
+  const op={type:"edit",id:editing.id,title,priority:+$("#rank").value,day}
   $('#editor').close()
-  save()
+  save(op)
 }
 $('#remove').onclick = ()=>{
   if(!confirm('Удалить эту задачу?')) return
-  tasks = tasks.filter(t=>t!==editing)
+  const op={type:"delete",id:editing.id}
   $('#editor').close()
-  save()
+  save(op)
 }
 const filters = [...$('#filters').children]
 filters.forEach((button,i)=>button.onclick = ()=>{filter=i;render()})
@@ -290,7 +330,7 @@ function render(){
     row.querySelector('.name').textContent = task.title
     const [check,...buttons] = row.children
     check.setAttribute('aria-label',(task.done?'Вернуть в работу ':'Выполнить ')+task.title)
-    check.onclick = ()=>{task.done=!task.done;save()}
+    check.onclick = ()=>{save({type:"check",id:task.id,done:!task.done})}
     buttons.forEach(button=>button.onclick = ()=>edit(task))
     $('#list').append(row)
   }
@@ -298,13 +338,6 @@ function render(){
   $('.empty h3').textContent = ['Пока нет задач','Нет задач в работе','Пока нет выполненных задач'][filter]
   $('.empty p').textContent = !items.length?'Добавь первое дело на этот день':filter===1?'Все дела на этот день выполнены!':'Отметь готовое дело галочкой'
 }
-window.addEventListener('storage',e=>{
-  if(e.key===key && $('#warning').hidden){
-    $('#editor').close()
-    read()
-    render()
-  }
-})
 setInterval(()=>{
   const now = today()
   if(lastDay===now) return
@@ -312,7 +345,7 @@ setInterval(()=>{
   lastDay = now
   drawWeek()
 },30000)
-read()
 render()
+sync()
 </script>
 </html>
