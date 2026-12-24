@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мой день · Планировщик</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1c352c;--green:#175a44;--line:#e4e7df;--muted:#66766e}
+body{margin:0;background:#f6f7f1;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=date]{cursor:pointer}
+button{background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;min-height:40px}
+button:hover{background:#edf2eb}
+:focus-visible{outline:3px solid #509a86;outline-offset:2px}
+main,header{width:min(1080px,92%);margin:auto}
+header,.row,.brand,.controls,.task,.stat{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{padding:23px 0;border-bottom:1px solid #dfe4d9}
+.brand{font-size:22px;letter-spacing:-.8px;font-weight:720}
+.logo,.primary,.days .selected{background:var(--green);color:white}
+.logo{border-radius:12px;display:grid;place-items:center;width:38px;height:38px}
+.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.outline,.controls button,select,input{border:1px solid var(--line);background:white;border-radius:12px}
+.outline,.primary{padding:0 17px;font-size:15px;font-weight:600}
+.primary:hover,.days .selected:hover{background:#114933}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1.4px}
+h2{font-size:22px;letter-spacing:-.6px}
+.date{margin:34px 0 21px}
+.controls{gap:7px}
+.controls button{width:41px}
+.controls button:hover{background:#e5ede3}
+.days,.layout{display:grid;gap:12px}
+.days{grid-template-columns:repeat(7,1fr);margin-bottom:24px}
+.days button{border:1px solid var(--line);background:white;padding:15px 17px;display:grid;grid-template-columns:1fr auto;gap:4px;text-align:left;border-radius:18px}
+.days button:hover{background:#e8efe7}
+.days span{font-size:14px;opacity:.8}
+.days b{font-size:25px;grid-row:2}
+.days svg{width:29px;grid-column:2;grid-row:1/3}
+.days .today:not(.selected){border-color:var(--green)}
+.layout{grid-template-columns:minmax(0,1.85fr) minmax(315px,1fr);gap:22px;align-items:start;padding-bottom:40px}
+section,aside,dialog{border:1px solid var(--line);background:white;border-radius:24px;padding:28px;box-shadow:0 3px 8px #21382d04}
+section{min-height:460px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+#add{margin:22px 0}
+input,select{padding:12px;min-width:0;font-size:15px}
+#title{width:100%;padding:16px;background:#f8f9f6;font-size:16px}
+select{flex:1}
+#filters{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-top:5px}
+#filters button{color:var(--muted);font-size:14px;border-radius:0;border-bottom:2px solid transparent;font-weight:550;padding-bottom:6px}
+#filters .active{color:var(--green);border-color:currentColor}
+.empty{text-align:center;margin:30px 0 10px}
+.empty p,small{color:var(--muted);font-size:14px;margin-top:7px}
+.empty h3{font-size:17px}
+.task{padding:13px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border:0}
+.check{min-height:24px;width:24px;flex:none;border:2px solid #b9c6bc;border-radius:50%}
+.done .check{color:white;background:var(--green);border-color:var(--green)}
+.done .name{text-decoration:line-through;color:var(--muted)}
+.name{flex:1;text-align:left;justify-content:start;overflow-wrap:anywhere}
+.tag{font-size:13px;gap:6px}
+i{width:10px;height:10px;display:inline-block;border-radius:50%;flex:none}
+.more{width:30px}
+.chart{position:relative;text-align:center;margin:23px auto;width:212px;height:212px;display:grid;place-items:center}
+.chart svg{position:absolute;width:100%;height:100%}
+.chart strong{font-size:32px;letter-spacing:-1px}
+.chart small{display:block;margin:2px 0;font-size:13px}
+.stat{padding:13px 0;border-top:1px solid var(--line);font-size:15px}
+.stat b{margin-left:auto;font-variant-numeric:tabular-nums}
+aside{padding-bottom:17px}
+dialog{width:min(420px,94%);color:inherit}
+dialog::backdrop{background:#10281f55}
+dialog form>*{width:100%;margin-top:8px}
+#remove{color:#b43932}
+#warning{background:#ffe6db;padding:12px}
+@media(max-width:880px){
+.days button{padding:12px 8px}
+.days svg{width:22px}
+section,aside{padding:20px}
+.layout{gap:14px;grid-template-columns:minmax(0,1fr) 286px}
+.tag{font-size:0;gap:0;width:24px}
+}
+@media(max-width:720px){
+.layout{grid-template-columns:1fr}
+aside{grid-row:1;display:grid;grid-template-columns:35% 1fr;gap:10px;align-items:center;padding:14px}
+aside h2{grid-column:1/-1;font-size:17px}
+.chart{width:100%;height:auto;aspect-ratio:1;max-width:144px;margin:auto}
+.chart strong{font-size:clamp(15px,4.8vw,22px)}
+.chart small{font-size:10px}
+.stat{font-size:12px;gap:5px;padding:9px 0}
+.stat:first-child{border:0}
+.stat i{width:8px;height:8px}
+.days{gap:4px;margin-bottom:14px}
+.days button{display:flex;flex-direction:column;padding:9px 0;border-radius:13px}
+.days b{font-size:18px}
+.days span{font-size:12px}
+.days svg{width:17px}
+header{padding:15px 0}
+.date{margin:20px 0 14px}
+h1{font-size:22px;letter-spacing:-.6px}
+.controls button{width:32px;min-height:36px}
+.controls{gap:3px}
+section{padding:17px;min-height:0}
+#filters{gap:14px}
+#filters button{font-size:13px}
+#add{margin:14px 0}
+#add .primary{padding:0 10px}
+select{font-size:14px;padding:10px 5px}
+}
+@media(max-width:450px){
+#priority,#add .primary{flex:1 0 100%}
+}
+</style>
+<header><div class="brand"><div class="logo"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"><path d="M24 13a10 10 0 1 1-7-9"/><path stroke="#cbef9a" d="m10 13 4 4L25 5"/></svg></div>Мой день</div><button class="outline" id="today">Сегодня</button></header>
+<main>
+<p hidden id="warning">Браузер не смог сохранить данные. Изменения останутся только до закрытия страницы.</p>
+<div class="row date"><h1 id="heading"></h1><div class="controls"><button id="prev" aria-label="Предыдущая неделя"></button><button id="pick" aria-label="Выбрать дату"></button><button id="next" aria-label="Следующая неделя"></button></div></div>
+<nav class="days" aria-label="Неделя"></nav>
+<div class="layout">
+<section>
+<h2>Задачи на день</h2>
+<form id="add">
+<input id="title" aria-label="Новая задача" maxlength="300" required placeholder="Что нужно сделать?" autocomplete="off">
+<select aria-label="Приоритет" id="priority"></select>
+<button class="primary"><span aria-hidden="true" style="font-size:22px">+</span> Добавить</button>
+</form>
+<div id="filters"><button>Все</button><button>В работе</button><button>Выполненные</button></div>
+<div id="list"></div>
+<div class="empty">
+<svg viewBox="0 0 140 94" width="130" aria-hidden="true">
+<ellipse cx="69" cy="83" rx="50" ry="6" fill="#eef2e7"/>
+<g stroke="#235844" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M41 79Q14 72 20 48Q43 52 41 79M95 75Q93 44 120 39Q121 68 95 75" fill="#b7dba9"/>
+<path d="m27 58 15 21m67-26-15 24" fill="none"/>
+<g transform="rotate(-9 67 47)">
+<rect x="42" y="14" width="54" height="66" rx="7" fill="#81b79c"/>
+<rect x="37" y="11" width="54" height="66" rx="7" fill="#fffdf4"/>
+<path d="M48 7v10M59 7v10M70 7v10M81 7v10M49 55h29M49 63h19"/>
+<circle cx="64" cy="36" r="11" fill="#d1f399"/><path d="m59 36 4 4 7-8" fill="none"/>
+</g><path d="M107 11q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9Z" fill="#ffc65b"/>
+</g></svg>
+<h3></h3><p></p></div>
+</section>
+<aside><h2>Прогресс дня</h2><div class="chart" aria-live="polite"></div><div id="stats"></div></aside>
+</div>
+</main>
+<dialog id="editor"><form id="edit"><div class="row"><h2>Изменить задачу</h2><button type="button" aria-label="Закрыть" onclick="this.closest('dialog').close()">✕</button></div>
+<input required maxlength="300" aria-label="Название" id="rename"><select id="rank" aria-label="Приоритет"></select><input required type="date" id="move" min="0001-01-01" max="9999-12-31" aria-label="Дата задачи">
+<button class="primary">Сохранить</button><button type="button" id="remove">Удалить задачу</button></form></dialog>
+<dialog id="calendar"><form id="jump"><h2>Выбрать день</h2><input required type="date" min="0001-01-01" max="9999-12-31" id="target" aria-label="Дата"><button class="primary">Перейти</button><button type="button" onclick="this.closest('dialog').close()">Отмена</button></form></dialog>
+<script>
+'use strict'
+const $ = selector => document.querySelector(selector)
+const labels = ['Срочно','Второстепенно','Можно сделать потом']
+const colors = ['#f07560','#eeb349','#49a687']
+const key = 'my-day.tasks.v1'
+const dateKey = date => [String(date.getFullYear()).padStart(4,'0'), ...[date.getMonth()+1,date.getDate()].map(n=>String(n).padStart(2,'0'))].join('-')
+const today = () => dateKey(new Date())
+const dateOf = day => new Date(day+'T12:00:00')
+function shift(day,n){
+  const d = dateOf(day)
+  d.setDate(d.getDate()+n)
+  return dateKey(d)
+}
+let day = today(), filter = 0, tasks = [], editing, lastDay = day
+function read(){
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || '[]')
+    if(!Array.isArray(data)) throw Error()
+    tasks = data
+  } catch { $('#warning').hidden = false }
+}
+function save(){
+  if($('#warning').hidden){
+    try {localStorage.setItem(key,JSON.stringify(tasks))}
+    catch {$('#warning').hidden = false}
+  }
+  render()
+}
+const icon = path => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+$('#prev').innerHTML = icon('m15 6-6 6 6 6')
+$('#next').innerHTML = icon('m9 6 6 6-6 6')
+$('#pick').innerHTML = icon('M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4')
+for(const select of [$('#priority'),$('#rank')]){
+  labels.forEach((name,i)=>select.add(new Option(['🔴','🟡','🟢'][i]+' '+name,i)))
+  select.selectedIndex = 1
+}
+function selectDay(value){
+  if(!/^\d{4}-\d\d-\d\d$/.test(value)||value.startsWith('0000')) return
+  day = value
+  filter = 0
+  render()
+}
+$('#today').onclick = ()=>selectDay(today())
+$('#prev').onclick = ()=>selectDay(shift(day,-7))
+$('#next').onclick = ()=>selectDay(shift(day,7))
+$('#pick').onclick = ()=>{
+  $('#target').value = day
+  $('#calendar').showModal()
+}
+$('#jump').onsubmit = e=>{
+  e.preventDefault()
+  selectDay($('#target').value)
+  $('#calendar').close()
+}
+$('#add').onsubmit = e=>{
+  e.preventDefault()
+  const title = $('#title').value.trim()
+  if(!title) return $('#title').focus()
+  tasks.push({day,title,priority:+$('#priority').value,done:false})
+  $('#title').value = ''
+  filter = 0
+  save()
+  $('#title').focus()
+}
+function edit(task){
+  editing = task
+  $('#rename').value = task.title
+  $('#rank').value = task.priority
+  $('#move').value = task.day
+  $('#editor').showModal()
+}
+$('#edit').onsubmit = e=>{
+  e.preventDefault()
+  const title = $('#rename').value.trim()
+  if(!title) return $('#rename').focus()
+  day = $('#move').value
+  Object.assign(editing,{title,priority:+$('#rank').value,day})
+  $('#editor').close()
+  save()
+}
+$('#remove').onclick = ()=>{
+  if(!confirm('Удалить эту задачу?')) return
+  tasks = tasks.filter(t=>t!==editing)
+  $('#editor').close()
+  save()
+}
+const filters = [...$('#filters').children]
+filters.forEach((button,i)=>button.onclick = ()=>{filter=i;render()})
+const count = items => items.filter(t=>t.done).length
+function ring(items,r,w,color,track){
+  const fraction = items.length ? count(items)/items.length : 0
+  const circle = `<circle cx="110" cy="110" r="${r}" fill="none" stroke-width="${w}"`
+  return circle+` stroke="${track}"/>`+(fraction ? circle+` transform="rotate(-90 110 110)" stroke="${color}" stroke-linecap="round" stroke-dasharray="${2*Math.PI*r*fraction} 700"/>` : '')
+}
+function drawWeek(){
+  const date = dateOf(day)
+  $('#heading').textContent = date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:date.getFullYear()===new Date().getFullYear()?undefined:'numeric'})
+  $('.days').replaceChildren()
+  ;['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach((name,i)=>{
+    const value = shift(day,i-(date.getDay()+6)%7)
+    const selected = day===value
+    const items = tasks.filter(t=>t.day===value)
+    const button = document.createElement('button')
+    button.className = selected?'selected':value===today()?'today':''
+    button.setAttribute('aria-pressed',selected)
+    button.title = dateOf(value).toLocaleDateString('ru-RU')+' · '+count(items)+' из '+items.length
+    button.innerHTML = `<span>${name}</span><b>${dateOf(value).getDate()}</b><svg viewBox="0 0 220 220">${ring(items,88,29,selected?'#cbef9a':'#309671',selected?'#53816d':'#e9eee8')}</svg>`
+    button.onclick = ()=>selectDay(value)
+    $('.days').append(button)
+  })
+}
+function progress(items){
+  const done = count(items)
+  let rings = ''
+  $('#stats').replaceChildren()
+  labels.forEach((name,i)=>{
+    const group = items.filter(t=>t.priority===i)
+    rings += ring(group,100-17*i,13,colors[i],colors[i]+'35')
+    $('#stats').innerHTML += `<div class="stat"><i style="background:${colors[i]}"></i>${name}<b>${count(group)} / ${group.length}</b></div>`
+  })
+  $('.chart').innerHTML = `<svg viewBox="0 0 220 220">${rings}</svg><div><strong>${items.length?Math.round(done/items.length*100):0}%</strong><small>${done} из ${items.length}</small></div>`
+}
+function render(){
+  drawWeek()
+  const items = tasks.filter(t=>t.day===day)
+  progress(items)
+  filters.forEach((button,i)=>{
+    button.classList.toggle('active',filter===i)
+    button.setAttribute('aria-pressed',filter===i)
+  })
+  const visible = items.filter(t=>!filter||t.done===(filter===2))
+  visible.sort((a,b)=>a.done-b.done||a.priority-b.priority)
+  $('#list').replaceChildren()
+  for(const task of visible){
+    const row = document.createElement('div')
+    row.className = 'task'+(task.done?' done':'')
+    row.innerHTML = `<button class="check" aria-pressed="${task.done}">${task.done?icon('m5 12 5 5L19 7'):''}</button>
+      <button class="name"></button><button class="tag" title="${labels[task.priority]}"><i style="background:${colors[task.priority]}"></i>${labels[task.priority]}</button><button class="more" aria-label="Изменить задачу">•••</button>`
+    row.querySelector('.name').textContent = task.title
+    const [check,...buttons] = row.children
+    check.setAttribute('aria-label',(task.done?'Вернуть в работу ':'Выполнить ')+task.title)
+    check.onclick = ()=>{task.done=!task.done;save()}
+    buttons.forEach(button=>button.onclick = ()=>edit(task))
+    $('#list').append(row)
+  }
+  $('.empty').hidden = !!visible.length
+  $('.empty h3').textContent = ['Пока нет задач','Нет задач в работе','Пока нет выполненных задач'][filter]
+  $('.empty p').textContent = !items.length?'Добавь первое дело на этот день':filter===1?'Все дела на этот день выполнены!':'Отметь готовое дело галочкой'
+}
+window.addEventListener('storage',e=>{
+  if(e.key===key && $('#warning').hidden){
+    $('#editor').close()
+    read()
+    render()
+  }
+})
+setInterval(()=>{
+  const now = today()
+  if(lastDay===now) return
+  if(day===lastDay&&!$('#title').value&&!$('dialog[open]')) selectDay(now)
+  lastDay = now
+  drawWeek()
+},30000)
+read()
+render()
+</script>
+</html>
